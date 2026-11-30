@@ -8,5 +8,5 @@ publish = false
 [workspace]
 
 [dependencies]
-toml = "=1.2.1"
+toml = "=1.2.2"
 serde = { version = "1", features = ["derive"] }
