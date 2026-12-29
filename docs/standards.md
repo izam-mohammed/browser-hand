@@ -65,8 +65,9 @@ lines. Plans follow the project-planner standard in `plans/`.
 
 ## CI
 
-`.github/workflows/security.yml` calls the shared gate in
-`izam-mohammed/.github` on every pull request and weekly, with
+`.github/workflows/release.yml` calls the shared gate in
+`izam-mohammed/.github` on a `v*` tag, before the GitHub release, and
+`.github/workflows/security.yml` runs it by hand. Both pass
 `ecosystem: node` (it has no Rust value; its osv-scanner stage still reads
 `host/Cargo.lock`), pinned by SHA. `.github/dependabot.yml` updates cargo,
 npm and actions.
