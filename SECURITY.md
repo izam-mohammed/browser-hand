@@ -2,9 +2,8 @@
 
 ## Supported versions
 
-browser-hand has no published release yet, so only the latest commit on
-`main` gets security fixes. Please pull and rebuild (`sh scripts/build.sh`)
-before reporting.
+Only the latest commit on `main` gets security fixes. Please pull and
+rebuild (`sh scripts/build.sh`) before reporting.
 
 ## Reporting a vulnerability
 
