@@ -1,0 +1,30 @@
+// docs/book/src/getting-started.md step 4, headless: "list my chrome profiles, then open example.com in the work one and tell me what the page says".
+import { spawn } from "node:child_process";
+import { readFileSync, existsSync } from "node:fs";
+const { WORK, BIN, PORT } = process.env;
+let bad = 0; const check = (ok, w, x = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${w}${x ? " ~ " + x : ""}`); if (!ok) bad++; };
+const p = spawn(BIN, ["mcp"], { env: process.env, stdio: ["pipe", "pipe", "inherit"] });
+let buf = "", n = 0; const wait = new Map();
+p.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); try { const m = JSON.parse(l); wait.get(m.id)?.(m); } catch {} } });
+const rpc = (method, params) => new Promise((r) => { const id = ++n; wait.set(id, r); p.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n"); });
+const call = async (name, args = {}) => { const m = await rpc("tools/call", { name, arguments: args }); return m.result ?? { isError: true, content: [{ type: "text", text: JSON.stringify(m.error) }] }; };
+const text = (r) => (r.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "gs", version: "0" } });
+p.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+const lp0 = await call("list_profiles"); console.log("   list_profiles before the browser is open:", text(lp0).replace(/\\n/g, " ").slice(0, 200));
+check(!lp0.isError && /Work/.test(text(lp0)), "list_profiles names the Work profile from Local State");
+const sel = call("select_profile", { profile: "Work" });
+for (let i = 0; i < 100 && !existsSync(`${WORK}/claim.url`); i++) await new Promise((r) => setTimeout(r, 200));
+for (let i = 0; i < 100; i++) { try { await fetch(`http://127.0.0.1:${PORT}/json/version`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+const v = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json(); const ws = new WebSocket(v.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+ws.send(JSON.stringify({ id: 1, method: "Target.createTarget", params: { url: readFileSync(`${WORK}/claim.url`, "utf8").trim() } }));
+const s = await sel; check(!s.isError && /selected/.test(text(s)), "select_profile Work opened the profile (launcher ran the browser)", text(s).slice(0, 90));
+const tc = await call("tabs_context", { createIfEmpty: true }); const tabId = Number((text(tc).match(/(?:tabId|Tab ID)\D{0,5}(\d+)/i) || [])[1]);
+const nav = await call("navigate", { tabId, url: "https://example.com" }); check(!nav.isError, "navigate https://example.com", text(nav).slice(0, 90));
+await new Promise((r) => setTimeout(r, 2500));
+const gt = await call("get_page_text", { tabId }); console.log("   page text:", text(gt).replace(/\s+/g, " ").slice(0, 160));
+check(!gt.isError && /Example Domain/.test(text(gt)), "get_page_text reads 'Example Domain'");
+const groups = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+console.log("   tab-group check is not possible over /json; skipped");
+console.log(bad ? `GETTING STARTED FAIL (${bad})` : "GETTING STARTED PASS");
+p.kill(); process.exit(bad ? 1 : 0);
